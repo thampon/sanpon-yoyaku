@@ -127,6 +127,8 @@
   .boss .meta { font-size:12px; color:var(--sub); margin-top:2px; }
   .boss .eff { font-size:13px; color:var(--accent); font-weight:600; margin-top:2px; }
   .boss .memo { font-size:13px; color:var(--ink); margin-top:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .wtag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; border:1px solid #b86e00; color:#b86e00; background:#fff6e5; margin-left:6px; vertical-align:1px; font-weight:600; }
+  .boss.wait { background:#fffaf0; }
   .boss.done .ttl { color:var(--sub); text-decoration:line-through; }
   .otag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; color:#fff; background:var(--oc, #8a8f98); margin-right:6px; vertical-align:1px; }
   .todo-edit .acts { display:flex; gap:8px; justify-content:space-between; }
@@ -229,9 +231,8 @@
   function bossItem(x) {
     var oc = OWNER_COLOR[x.owner] || '#8a8f98', meta = [];
     if (x.due) meta.push('期限 ' + esc(x.due));
-    if (x.state === '待ち') meta.push('<b>待ち</b>');
     if (x.dept && x.dept !== '経理部') meta.push(esc(x.dept));
-    return '<details class="boss' + (x.state === '済' ? ' done' : '') + '" style="--oc:' + oc + '"><summary><div class="ttl">' + (x.owner ? '<span class="otag">' + esc(x.owner) + '</span>' : '') + esc(x.title) + '</div>' +
+    return '<details class="boss' + (x.state === '済' ? ' done' : x.state === '待ち' ? ' wait' : '') + '" style="--oc:' + oc + '"><summary><div class="ttl">' + (x.owner ? '<span class="otag">' + esc(x.owner) + '</span>' : '') + esc(x.title) + (x.state === '待ち' ? '<span class="wtag">待ち</span>' : '') + '</div>' +
       (meta.length ? '<div class="meta">' + meta.join('・') + '</div>' : '') + (x.effect && x.state !== '済' ? '<div class="eff">' + esc(x.effect) + '</div>' : '') + '</summary>' +
       (x.memo ? '<div class="memo">' + esc(x.memo) + '</div>' : '<div class="memo note">メモなし</div>') + '</details>';
   }
@@ -241,6 +242,8 @@
     if (!b) return h + '<span class="na">未取得</span><div class="note">読み込み直してください。</div></section>';
     if (b.error) return h + '<span class="na">未取得</span><div class="note">経理部の「Sunpeace_社長ToDo」を読めませんでした。</div></section>';
     var open = b.items.filter(function (x) { return x.state !== '済'; }), done = b.items.filter(function (x) { return x.state === '済'; });
+    var last = b.items.reduce(function (m, x) { return /^\d{4}-\d{2}-\d{2}/.test(x.updated || '') && x.updated > m ? x.updated.slice(0, 10) : m; }, '');
+    if (last) h += '<div class="note" style="margin-top:0">最終更新：' + esc(Number(last.slice(5, 7)) + '/' + Number(last.slice(8, 10))) + '</div>';
     h += '<div class="legend">' + Object.keys(OWNER_COLOR).map(function (k) { return '<span><i style="background:' + OWNER_COLOR[k] + '"></i>' + k + '</span>'; }).join('') + '</div>';
     h += open.length ? open.map(bossItem).join('') : '<div class="note">残っているToDoはありません。</div>';
     if (done.length) h += '<details class="more"><summary>済（' + done.length + '）</summary>' + done.map(bossItem).join('') + '</details>';
