@@ -127,7 +127,16 @@
   .boss .meta { font-size:12px; color:var(--sub); margin-top:2px; }
   .boss .eff { font-size:13px; color:var(--accent); font-weight:600; margin-top:2px; }
   .boss .memo { font-size:13px; color:var(--ink); margin-top:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .wtag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; border:1px solid #b86e00; color:#b86e00; background:#fff6e5; margin-left:6px; vertical-align:1px; font-weight:600; }
+  .stag { display:inline-block; min-width:36px; text-align:center; font-size:12px; padding:2px 6px; border-radius:999px; margin-right:6px; vertical-align:1px; font-weight:700; }
+  .stag.s-未 { background:#fdecea; color:#a3271c; border:1px solid #e3b5ad; }
+  .stag.s-待ち { background:#fff1d6; color:#8a5200; border:1px solid #e8b860; }
+  .stag.s-済 { background:#eef0f2; color:#6b6f76; border:1px solid #d5d8dc; }
+  .scount { display:flex; gap:8px; margin:8px 0 4px; }
+  .scount div { flex:1; text-align:center; border-radius:10px; padding:6px 0; font-size:12px; font-weight:600; }
+  .scount b { display:block; font-size:22px; line-height:1.2; }
+  .scount .c-未 { background:#fdecea; color:#a3271c; } .scount .c-待ち { background:#fff1d6; color:#8a5200; } .scount .c-済 { background:#eef0f2; color:#6b6f76; }
+  .sgroup { font-size:13px; font-weight:700; margin:14px 0 0; }
+  .sgroup.g-未 { color:#a3271c; } .sgroup.g-待ち { color:#8a5200; }
   .boss.wait { background:#fffaf0; }
   .boss.done .ttl { color:var(--sub); text-decoration:line-through; }
   .otag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; color:#fff; background:var(--oc, #8a8f98); margin-right:6px; vertical-align:1px; }
@@ -232,7 +241,7 @@
     var oc = OWNER_COLOR[x.owner] || '#8a8f98', meta = [];
     if (x.due) meta.push('期限 ' + esc(x.due));
     if (x.dept && x.dept !== '経理部') meta.push(esc(x.dept));
-    return '<details class="boss' + (x.state === '済' ? ' done' : x.state === '待ち' ? ' wait' : '') + '" style="--oc:' + oc + '"><summary><div class="ttl">' + (x.owner ? '<span class="otag">' + esc(x.owner) + '</span>' : '') + esc(x.title) + (x.state === '待ち' ? '<span class="wtag">待ち</span>' : '') + '</div>' +
+    return '<details class="boss' + (x.state === '済' ? ' done' : x.state === '待ち' ? ' wait' : '') + '" style="--oc:' + oc + '"><summary><div class="ttl"><span class="stag s-' + esc(x.state === '待ち' || x.state === '済' ? x.state : '未') + '">' + esc(x.state === '待ち' || x.state === '済' ? x.state : '未') + '</span>' + (x.owner ? '<span class="otag">' + esc(x.owner) + '</span>' : '') + esc(x.title) + '</div>' +
       (meta.length ? '<div class="meta">' + meta.join('・') + '</div>' : '') + (x.effect && x.state !== '済' ? '<div class="eff">' + esc(x.effect) + '</div>' : '') + '</summary>' +
       (x.memo ? '<div class="memo">' + esc(x.memo) + '</div>' : '<div class="memo note">メモなし</div>') + '</details>';
   }
@@ -245,7 +254,11 @@
     var last = b.items.reduce(function (m, x) { return /^\d{4}-\d{2}-\d{2}/.test(x.updated || '') && x.updated > m ? x.updated.slice(0, 10) : m; }, '');
     if (last) h += '<div class="note" style="margin-top:0">最終更新：' + esc(Number(last.slice(5, 7)) + '/' + Number(last.slice(8, 10))) + '</div>';
     h += '<div class="legend">' + Object.keys(OWNER_COLOR).map(function (k) { return '<span><i style="background:' + OWNER_COLOR[k] + '"></i>' + k + '</span>'; }).join('') + '</div>';
-    h += open.length ? open.map(bossItem).join('') : '<div class="note">残っているToDoはありません。</div>';
+    var todo = open.filter(function (x) { return x.state !== '待ち'; }), wait = open.filter(function (x) { return x.state === '待ち'; });
+    h += '<div class="scount"><div class="c-未"><b>' + todo.length + '</b>未</div><div class="c-待ち"><b>' + wait.length + '</b>待ち</div><div class="c-済"><b>' + done.length + '</b>済</div></div>';
+    if (!open.length) h += '<div class="note">残っているToDoはありません。</div>';
+    if (todo.length) h += '<div class="sgroup g-未">未（これからやる）</div>' + todo.map(bossItem).join('');
+    if (wait.length) h += '<div class="sgroup g-待ち">待ち（返事・結果・書類を待っている）</div>' + wait.map(bossItem).join('');
     if (done.length) h += '<details class="more"><summary>済（' + done.length + '）</summary>' + done.map(bossItem).join('') + '</details>';
     return h + '</section>';
   }
