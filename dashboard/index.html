@@ -120,6 +120,15 @@
   .tag.p-高 { color:#a3271c; } .tag.p-低 { color:var(--sub); } .tag.s { color:var(--warn); }
   .todo-edit { padding:6px 0 12px 34px; display:grid; gap:8px; }
   .todo-edit .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .boss { border-left:4px solid var(--oc, #8a8f98); padding:8px 0 8px 10px; margin:8px 0; }
+  .boss summary { list-style:none; cursor:pointer; }
+  .boss summary::-webkit-details-marker { display:none; }
+  .boss .ttl { font-size:16px; overflow-wrap:anywhere; }
+  .boss .meta { font-size:12px; color:var(--sub); margin-top:2px; }
+  .boss .eff { font-size:13px; color:var(--accent); font-weight:600; margin-top:2px; }
+  .boss .memo { font-size:13px; color:var(--ink); margin-top:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .boss.done .ttl { color:var(--sub); text-decoration:line-through; }
+  .otag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; color:#fff; background:var(--oc, #8a8f98); margin-right:6px; vertical-align:1px; }
   .todo-edit .acts { display:flex; gap:8px; justify-content:space-between; }
 </style>
 </head>
@@ -215,6 +224,29 @@
       '<div class="acts"><button type="button" class="btn-del" data-tdel="' + esc(x.id) + '">削除</button><span><button type="button" class="btn-sub" data-tcancel>閉じる</button> <button type="button" class="btn-sub" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-tsave="' + esc(x.id) + '">保存</button></span></div></div>';
     return h;
   }
+  // 社長のToDo（経理部の「Sunpeace_社長ToDo」。読むだけ。2026-12-06 経理部依頼）
+  var OWNER_COLOR = { '社長': '#2f6fb5', '奥さん': '#c05d8a', '経理部': '#1f6f5c' };
+  function bossItem(x) {
+    var oc = OWNER_COLOR[x.owner] || '#8a8f98', meta = [];
+    if (x.due) meta.push('期限 ' + esc(x.due));
+    if (x.state === '待ち') meta.push('<b>待ち</b>');
+    if (x.dept && x.dept !== '経理部') meta.push(esc(x.dept));
+    return '<details class="boss' + (x.state === '済' ? ' done' : '') + '" style="--oc:' + oc + '"><summary><div class="ttl">' + (x.owner ? '<span class="otag">' + esc(x.owner) + '</span>' : '') + esc(x.title) + '</div>' +
+      (meta.length ? '<div class="meta">' + meta.join('・') + '</div>' : '') + (x.effect && x.state !== '済' ? '<div class="eff">' + esc(x.effect) + '</div>' : '') + '</summary>' +
+      (x.memo ? '<div class="memo">' + esc(x.memo) + '</div>' : '<div class="memo note">メモなし</div>') + '</details>';
+  }
+  function renderBossTodo(d) {
+    var b = d.bossTodo;
+    var h = '<section class="card"><div class="label">社長のToDo</div>';
+    if (!b) return h + '<span class="na">未取得</span><div class="note">読み込み直してください。</div></section>';
+    if (b.error) return h + '<span class="na">未取得</span><div class="note">経理部の「Sunpeace_社長ToDo」を読めませんでした。</div></section>';
+    var open = b.items.filter(function (x) { return x.state !== '済'; }), done = b.items.filter(function (x) { return x.state === '済'; });
+    h += '<div class="legend">' + Object.keys(OWNER_COLOR).map(function (k) { return '<span><i style="background:' + OWNER_COLOR[k] + '"></i>' + k + '</span>'; }).join('') + '</div>';
+    h += open.length ? open.map(bossItem).join('') : '<div class="note">残っているToDoはありません。</div>';
+    if (done.length) h += '<details class="more"><summary>済（' + done.length + '）</summary>' + done.map(bossItem).join('') + '</details>';
+    return h + '</section>';
+  }
+
   function renderTodos(d) {
     var list = (d.todos || []).slice(), today = todayStr(), week = addDays(today, 7);
     var open = list.filter(function (x) { return x.state !== '完了'; }), done = list.filter(function (x) { return x.state === '完了'; });
@@ -222,7 +254,7 @@
     open.sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : (po[a.prio] || 1) - (po[b.prio] || 1); });
     done.sort(function (a, b) { return (b.done || '') < (a.done || '') ? -1 : 1; });
     var late = open.filter(function (x) { return x.due && x.due < today; });
-    var h = '<section class="card todo-add"><div class="label">施策を追加</div><input type="text" id="ta-title" placeholder="やること" maxlength="200" aria-label="やること" enterkeyhint="done" value="' + esc(todoDraft.title) + '">' +
+    var h = renderBossTodo(d) + '<section class="card todo-add"><div class="label">施策を追加</div><input type="text" id="ta-title" placeholder="やること" maxlength="200" aria-label="やること" enterkeyhint="done" value="' + esc(todoDraft.title) + '">' +
       '<div class="opts"><select id="ta-owner" aria-label="担当">' + ownerOpts(todoDraft.owner) + '</select><input type="date" id="ta-due" aria-label="期限" value="' + esc(todoDraft.due) + '"></div>' +
       '<div class="seg" role="group" aria-label="優先">' + ['高', '中', '低'].map(function (p) { return '<button type="button" data-tprio="' + p + '" aria-pressed="' + (p === todoPrio) + '">優先 ' + p + '</button>'; }).join('') + '</div>' +
       '<button type="button" class="btn-main" id="ta-add">追加</button></section>';
