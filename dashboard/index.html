@@ -93,6 +93,34 @@
   .st-over { color:#a3271c; font-weight:600; }
   .tag.kind { color:var(--accent); }
   .loading { text-align:center; color:var(--sub); padding:40px 0; }
+  .tabs { gap:4px; padding:6px 8px 8px; }
+  .tabs button { font-size:14px; }
+  .todo-add input[type=text], .todo-edit input, .todo-edit select, .todo-edit textarea, .todo-add select, .todo-add input[type=date] { width:100%; min-height:44px; font-size:16px; padding:0 10px; border:1px solid #cfcac2; border-radius:10px; background:#fff; color:var(--ink); font-family:inherit; }
+  .todo-edit textarea { min-height:72px; padding:8px 10px; }
+  .todo-add .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .seg { display:flex; gap:6px; margin-top:8px; }
+  .seg button { flex:1; min-height:40px; border:1px solid var(--line); background:#fff; border-radius:10px; font-size:14px; color:var(--ink); }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); font-weight:600; }
+  .btn-main { width:100%; min-height:48px; margin-top:10px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:16px; font-weight:600; }
+  .btn-main:disabled { opacity:.5; }
+  .btn-sub { min-height:44px; padding:0 14px; border:1px solid var(--line); background:#fff; border-radius:10px; font-size:15px; color:var(--ink); }
+  .btn-del { min-height:44px; padding:0 14px; border:1px solid #e3b5ad; background:#fff; border-radius:10px; font-size:15px; color:#a3271c; }
+  .todo-group { font-size:13px; color:var(--sub); font-weight:600; margin:14px 0 2px; }
+  .todo-group.late { color:#a3271c; }
+  .todo { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-top:1px solid var(--line); }
+  .todo:first-of-type { border-top:0; }
+  .todo .chk { flex:0 0 44px; width:44px; height:44px; margin:-4px 0 -4px -6px; border:0; background:none; display:flex; align-items:center; justify-content:center; }
+  .todo .chk span { width:24px; height:24px; border-radius:50%; border:2px solid #9aa0a6; display:block; }
+  .todo.done .chk span { background:var(--accent); border-color:var(--accent); box-shadow:inset 0 0 0 3px #fff; }
+  .todo .body { flex:1; min-width:0; background:none; border:0; padding:4px 0; text-align:left; font:inherit; color:inherit; }
+  .todo .ttl { font-size:16px; overflow-wrap:anywhere; }
+  .todo.done .ttl { color:var(--sub); text-decoration:line-through; }
+  .todo .meta { font-size:12px; color:var(--sub); margin-top:2px; }
+  .todo .meta .late { color:#a3271c; font-weight:600; }
+  .tag.p-高 { color:#a3271c; } .tag.p-低 { color:var(--sub); } .tag.s { color:var(--warn); }
+  .todo-edit { padding:6px 0 12px 34px; display:grid; gap:8px; }
+  .todo-edit .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .todo-edit .acts { display:flex; gap:8px; justify-content:space-between; }
 </style>
 </head>
 <body>
@@ -103,7 +131,7 @@
   </div>
   <button id="refresh" type="button" hidden>更新</button>
 </header>
-<nav class="tabs" id="tabs" hidden role="tablist"><button type="button" role="tab" data-tab="sum" aria-selected="true">概要</button><button type="button" role="tab" data-tab="rev" aria-selected="false">売上</button><button type="button" role="tab" data-tab="ses" aria-selected="false">回数</button><button type="button" role="tab" data-tab="mem" aria-selected="false">会員</button><button type="button" role="tab" data-tab="cost" aria-selected="false">コスト</button></nav>
+<nav class="tabs" id="tabs" hidden role="tablist"><button type="button" role="tab" data-tab="sum" aria-selected="true">概要</button><button type="button" role="tab" data-tab="rev" aria-selected="false">売上</button><button type="button" role="tab" data-tab="ses" aria-selected="false">回数</button><button type="button" role="tab" data-tab="mem" aria-selected="false">会員</button><button type="button" role="tab" data-tab="cost" aria-selected="false">コスト</button><button type="button" role="tab" data-tab="todo" aria-selected="false">施策</button></nav>
 <main id="main"><div class="loading">読み込み中…</div></main>
 
 <script>
@@ -141,6 +169,7 @@
     if (tab === 'rev') h += renderRevenue(d);
     else if (tab === 'cost') h += renderCost(d);
     else if (tab === 'mem') h += renderMembers(d);
+    else if (tab === 'todo') h += renderTodos(d);
     else if (tab === 'ses') h += renderSessions(d);
     else h += renderSummary(d);
 
@@ -160,6 +189,101 @@
       : '経営 ' + (yen(x.biz) || (x.bizFc !== null ? yen(x.bizFc) + '（見込み）' : '未取得')) + '・生活 ' + (yen(x.life) || '未取得')); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-cmonth]'), function (b) { b.addEventListener('click', function () { costMonth = b.getAttribute('data-cmonth'); render(lastData); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-month]'), function (b) { b.addEventListener('click', function () { revMonth = b.getAttribute('data-month'); render(lastData); }); });
+    if (tab === 'todo') bindTodos();
+  }
+
+  // ---- 施策（ToDo）。2026-12-06 社長依頼。ダッシュボード用スプレッドシートの「施策」シートに保存 ----
+  var TODO_OWNERS = ['社長', '社長室', 'マーケティング本部', 'SNS運用部', 'システム開発部', 'カスタマーサクセス部', '経理部', '法務部'];
+  var todoEdit = null, todoPrio = '中', todoBusy = {}, todoDraft = { title: '', owner: '', due: '' };
+  function todayStr() { var n = new Date(); return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2); }
+  function addDays(s, k) { var p = s.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2] + k); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+  function md(s) { return Number(s.slice(5, 7)) + '/' + Number(s.slice(8, 10)); }
+  function ownerOpts(sel) { return '<option value="">担当なし</option>' + TODO_OWNERS.map(function (o) { return '<option' + (o === sel ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + (sel && TODO_OWNERS.indexOf(sel) < 0 ? '<option selected>' + esc(sel) + '</option>' : ''); }
+  function todoRow(x, today) {
+    var late = x.state !== '完了' && x.due && x.due < today, meta = [];
+    if (x.due) meta.push('<span class="' + (late ? 'late' : '') + '">' + (late ? '期限切れ ' : '期限 ') + esc(md(x.due)) + '</span>');
+    if (x.state === '完了' && x.done) meta.push('完了 ' + esc(md(x.done)));
+    if (x.owner) meta.push(esc(x.owner));
+    var tags = (x.prio && x.prio !== '中' && x.state !== '完了' ? '<span class="tag p-' + esc(x.prio) + '">' + esc(x.prio) + '</span>' : '') + (x.state === '進行中' || x.state === '保留' ? '<span class="tag s">' + esc(x.state) + '</span>' : '');
+    var h = '<div class="todo' + (x.state === '完了' ? ' done' : '') + '"><button type="button" class="chk" data-tchk="' + esc(x.id) + '" aria-label="' + (x.state === '完了' ? '未完了に戻す' : '完了にする') + '：' + esc(x.title) + '"' + (todoBusy[x.id] ? ' disabled' : '') + '><span></span></button>' +
+      '<button type="button" class="body" data-tedit="' + esc(x.id) + '"><div class="ttl">' + esc(x.title) + tags + '</div>' + (meta.length ? '<div class="meta">' + meta.join('・') + '</div>' : '') + '</button></div>';
+    if (todoEdit === x.id) h += '<div class="todo-edit"><input id="te-title" value="' + esc(x.title) + '" aria-label="施策">' +
+      '<div class="row2"><select id="te-owner" aria-label="担当">' + ownerOpts(x.owner) + '</select><input id="te-due" type="date" value="' + esc(x.due) + '" aria-label="期限"></div>' +
+      '<div class="row2"><select id="te-prio" aria-label="優先">' + ['高', '中', '低'].map(function (p) { return '<option' + (p === (x.prio || '中') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select>' +
+      '<select id="te-state" aria-label="状態">' + ['未着手', '進行中', '保留', '完了'].map(function (s) { return '<option' + (s === x.state ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' +
+      '<textarea id="te-memo" aria-label="メモ" placeholder="メモ">' + esc(x.memo) + '</textarea>' +
+      '<div class="acts"><button type="button" class="btn-del" data-tdel="' + esc(x.id) + '">削除</button><span><button type="button" class="btn-sub" data-tcancel>閉じる</button> <button type="button" class="btn-sub" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-tsave="' + esc(x.id) + '">保存</button></span></div></div>';
+    return h;
+  }
+  function renderTodos(d) {
+    var list = (d.todos || []).slice(), today = todayStr(), week = addDays(today, 7);
+    var open = list.filter(function (x) { return x.state !== '完了'; }), done = list.filter(function (x) { return x.state === '完了'; });
+    var po = { '高': 0, '中': 1, '': 1, '低': 2 };
+    open.sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : (po[a.prio] || 1) - (po[b.prio] || 1); });
+    done.sort(function (a, b) { return (b.done || '') < (a.done || '') ? -1 : 1; });
+    var late = open.filter(function (x) { return x.due && x.due < today; });
+    var h = '<section class="card todo-add"><div class="label">施策を追加</div><input type="text" id="ta-title" placeholder="やること" maxlength="200" aria-label="やること" enterkeyhint="done" value="' + esc(todoDraft.title) + '">' +
+      '<div class="opts"><select id="ta-owner" aria-label="担当">' + ownerOpts(todoDraft.owner) + '</select><input type="date" id="ta-due" aria-label="期限" value="' + esc(todoDraft.due) + '"></div>' +
+      '<div class="seg" role="group" aria-label="優先">' + ['高', '中', '低'].map(function (p) { return '<button type="button" data-tprio="' + p + '" aria-pressed="' + (p === todoPrio) + '">優先 ' + p + '</button>'; }).join('') + '</div>' +
+      '<button type="button" class="btn-main" id="ta-add">追加</button></section>';
+    h += '<section class="card"><div class="row"><div class="col"><div class="label">未完了</div><div class="big">' + open.length + '件</div></div>' +
+      '<div class="col"><div class="label">期限切れ</div><div class="mid' + (late.length ? ' st-over' : '') + '">' + late.length + '件</div></div></div>';
+    if (!open.length) h += '<div class="note">未完了の施策はありません。</div>';
+    var groups = [['期限切れ', function (x) { return x.due && x.due < today; }, 'late'], ['今週（7日以内）', function (x) { return x.due && x.due >= today && x.due <= week; }, ''],
+      ['それ以降', function (x) { return x.due && x.due > week; }, ''], ['期限なし', function (x) { return !x.due; }, '']];
+    groups.forEach(function (g) { var xs = open.filter(g[1]); if (xs.length) h += '<div class="todo-group ' + g[2] + '">' + g[0] + '（' + xs.length + '）</div>' + xs.map(function (x) { return todoRow(x, today); }).join(''); });
+    if (done.length) h += '<details class="more"' + (done.some(function (x) { return x.id === todoEdit; }) ? ' open' : '') + '><summary>完了（' + done.length + '）</summary>' + done.map(function (x) { return todoRow(x, today); }).join('') + '</details>';
+    h += '</section>';
+    return h;
+  }
+  function newId() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function todoSend(item, optimistic, isNew) {
+    var before = lastData.todos;
+    if (optimistic) { lastData.todos = optimistic(before.slice()); }
+    todoBusy[item.id] = true; render(lastData);
+    api({ action: 'todoSave', token: getToken(), item: item }).then(function (res) {
+      delete todoBusy[item.id];
+      if (!res.ok && res.error === 'auth') { setToken(null); start(); return; }
+      if (!res.ok) { if (isNew) todoDraft = { title: item.title, owner: item.owner, due: item.due }; lastData.todos = before; render(lastData); showError('保存できませんでした。もう一度お試しください。'); return; }
+      lastData.todos = res.todos; render(lastData);
+    }).catch(function () { delete todoBusy[item.id]; if (isNew) todoDraft = { title: item.title, owner: item.owner, due: item.due }; lastData.todos = before; render(lastData); showError('通信できませんでした。保存されていません。'); });
+  }
+  function bindTodos() {
+    var q = function (s) { return document.querySelector(s); }, all = function (s, f) { Array.prototype.forEach.call(document.querySelectorAll(s), f); };
+    all('[data-tprio]', function (b) { b.addEventListener('click', function () { todoPrio = b.getAttribute('data-tprio'); all('[data-tprio]', function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); }); });
+    var add = function () {
+      var title = q('#ta-title').value.trim(); if (!title) { q('#ta-title').focus(); return; }
+      var item = { id: newId(), title: title, owner: q('#ta-owner').value, due: q('#ta-due').value, prio: todoPrio, state: '未着手', memo: '' };
+      todoDraft = { title: '', owner: '', due: '' }; todoPrio = '中';
+      todoSend(item, function (l) { l.push({ id: item.id, title: title, owner: item.owner, due: item.due, prio: item.prio, state: '未着手', memo: '', done: '' }); return l; }, true);
+    };
+    ['title', 'owner', 'due'].forEach(function (k) { var el = q('#ta-' + k); el.addEventListener(k === 'title' ? 'input' : 'change', function () { todoDraft[k] = el.value; }); });
+    q('#ta-add').addEventListener('click', add);
+    q('#ta-title').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } });
+    all('[data-tchk]', function (b) { b.addEventListener('click', function () {
+      var id = b.getAttribute('data-tchk'); if (todoBusy[id]) return;
+      var x = lastData.todos.filter(function (y) { return y.id === id; })[0]; if (!x) return;
+      var st = x.state === '完了' ? '未着手' : '完了';
+      todoSend({ id: id, state: st }, function (l) { return l.map(function (y) { return y.id === id ? Object.assign({}, y, { state: st, done: st === '完了' ? todayStr() : '' }) : y; }); });
+    }); });
+    all('[data-tedit]', function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-tedit'); todoEdit = todoEdit === id ? null : id; render(lastData); }); });
+    all('[data-tcancel]', function (b) { b.addEventListener('click', function () { todoEdit = null; render(lastData); }); });
+    all('[data-tsave]', function (b) { b.addEventListener('click', function () {
+      var id = b.getAttribute('data-tsave'), title = q('#te-title').value.trim(); if (!title) { q('#te-title').focus(); return; }
+      var item = { id: id, title: title, owner: q('#te-owner').value, due: q('#te-due').value, prio: q('#te-prio').value, state: q('#te-state').value, memo: q('#te-memo').value };
+      todoEdit = null;
+      todoSend(item, function (l) { return l.map(function (y) { return y.id === id ? Object.assign({}, y, item, { done: item.state === '完了' ? (y.done || todayStr()) : '' }) : y; }); });
+    }); });
+    all('[data-tdel]', function (b) { b.addEventListener('click', function () {
+      var id = b.getAttribute('data-tdel'), x = lastData.todos.filter(function (y) { return y.id === id; })[0];
+      if (!x || !window.confirm('「' + x.title + '」を削除します。元に戻せません。')) return;
+      var before = lastData.todos; lastData.todos = before.filter(function (y) { return y.id !== id; }); todoEdit = null; render(lastData);
+      api({ action: 'todoDelete', token: getToken(), id: id }).then(function (res) {
+        if (!res.ok && res.error === 'auth') { setToken(null); start(); return; }
+        if (!res.ok) { lastData.todos = before; render(lastData); showError('削除できませんでした。'); return; }
+        lastData.todos = res.todos; render(lastData);
+      }).catch(function () { lastData.todos = before; render(lastData); showError('通信できませんでした。削除されていません。'); });
+    }); });
   }
 
   function renderSummary(d) {
