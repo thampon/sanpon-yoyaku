@@ -1317,8 +1317,30 @@ function bookingRange_(st, now) {
   return { from: from, to: to };
 }
 
-/** カレンダーから「埋まっている時間」と場所を読み込む */
+/** カレンダーから「埋まっている時間」と場所を読み込む（メイン＋設定 EXTRA_BUSY_CALENDARS のカレンダー） */
 function loadBusy_(cal, from, to, st, gyms) {
+  return loadBusyOne_(cal, from, to, st, gyms).concat(loadExtraBusy_(from, to, st, gyms));
+}
+
+/**
+ * 追加で「埋まり」として読むカレンダー（2026-12-07 さんぽん指示：TimeTreeの予定も予約枠から外す）
+ * 設定シート EXTRA_BUSY_CALENDARS にカレンダーIDをカンマ区切りで書く。読み方はメインと同じ
+ * （時間指定の予定は前後の移動時間込みで埋まり／終日予定は ALLDAY_BLOCK_WORDS を含むものだけ丸1日埋まり）。
+ * 読めないカレンダーは飛ばす（予約ページを止めない）。
+ */
+function loadExtraBusy_(from, to, st, gyms) {
+  let out = [];
+  (st.extraCals || []).forEach(function (id) {
+    try {
+      const c = CalendarApp.getCalendarById(id);
+      if (!c) { Logger.log('追加カレンダーが見つかりません: ' + id); return; }
+      out = out.concat(loadBusyOne_(c, from, to, st, gyms));
+    } catch (e) { Logger.log('追加カレンダーを読めませんでした: ' + id + ' ' + e); }
+  });
+  return out;
+}
+
+function loadBusyOne_(cal, from, to, st, gyms) {
   const pad = 6 * 3600000; // 前後の移動時間判定のため少し広めに読む
   const fromP = new Date(from.getTime() - pad), toP = new Date(to.getTime() + pad);
   // 高速版：Calendar API（拡張サービス）で一括取得。使えない場合は従来の方法
@@ -1531,6 +1553,7 @@ function getSettings_() {
     unknownBuffer: num_(s.UNKNOWN_BUFFER_MIN, 30),
     travelDefault: num_(s.TRAVEL_DEFAULT_MIN, 60),
     alldayWords: splitList_(s.ALLDAY_BLOCK_WORDS),
+    extraCals: splitList_(s.EXTRA_BUSY_CALENDARS), // 追加で埋まりとして読むカレンダー（TimeTreeなど）
     staleHours: num_(s.STALE_HOURS, 24),
     tplApprove: s.TEMPLATE_APPROVE || DEFAULT_ROWS['設定'][11][1],
     approveHour: num_(s.APPROVE_NOTIFY_HOUR, 8), // 確定連絡をまとめて送る朝の時刻（2026-11-21 さんぽん指示：承認しても通知はまとめて翌朝）
